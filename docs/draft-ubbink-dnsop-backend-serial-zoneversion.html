@@ -4,24 +4,28 @@
 <meta charset="utf-8">
 <meta content="Common,Latin" name="scripts">
 <meta content="initial-scale=1.0" name="viewport">
-<title>DNS Backend Serial Zone Version Option</title>
+<title>DNS Backend Zone Version Option</title>
 <meta content="Stefan Ubbink" name="author">
 <meta content="
-       The DNS Backend Serial Zone Version Opion is a way to get information about
-the version of a DNS zone in the backend.
-For example when a DNSSEC signer for a zone generates a new SOA serial, because
-it has created new RRSIG records, the original data has not changed, but this
-is not visible to anyone looking at the zone via DNS. This document will make it
-possible to show the zone information which is the source of the presented data. 
+       This document defines a method for exposing a version identifier for the zone data in the backend via the DNS. 
     " name="description">
-<meta content="xml2rfc 3.12.2" name="generator">
+<meta content="xml2rfc 3.31.0" name="generator">
 <meta content="draft-ubbink-dnsop-backend-serial-zoneversion-00" name="ietf.draft">
 <!-- Generator version information:
-  xml2rfc 3.12.2
-    Python 3.10.12
-    weasyprint 54.1
+  xml2rfc 3.31.0
+    Python 3.14.0
+    ConfigArgParse 1.7.1
+    google-i18n-address 3.1.1
+    intervaltree 3.1.0
+    Jinja2 3.1.6
+    lxml 6.0.2
+    platformdirs 4.5.0
+    pycountry 24.6.1
+    PyYAML 6.0.3
+    requests 2.32.5
+    wcwidth 0.2.14
 -->
-<link href="../docs/draft-ubbink-dnsop-backend-serial-zoneversion.xml" rel="alternate" type="application/rfc+xml">
+<link href="draft-ubbink-dnsop-backend-serial-zoneversion.xml" rel="alternate" type="application/rfc+xml">
 <link href="#copyright" rel="license">
 <style type="text/css">/*
 
@@ -31,19 +35,24 @@ possible to show the zone information which is the source of the presented data.
   this can be consolidated so that style settings occur only in one place, but
   for now the contents of this file consists first of the initial CSS work as
   provided to the RFC Formatter (xml2rfc) work, followed by itemized and
-  commented changes found necssary during the development of the v3
+  commented changes found necessary during the development of the v3
   formatters.
 
 */
 
 /* fonts */
-@import url('https://fonts.googleapis.com/css?family=Noto+Sans'); /* Sans-serif */
-@import url('https://fonts.googleapis.com/css?family=Noto+Serif'); /* Serif (print) */
-@import url('https://fonts.googleapis.com/css?family=Roboto+Mono'); /* Monospace */
+@import url('https://static.ietf.org/fonts/noto-sans/import.css'); /* Sans-serif */
+@import url('https://static.ietf.org/fonts/noto-serif/import.css'); /* Serif (print) */
+@import url('https://static.ietf.org/fonts/roboto-mono/import.css'); /* Monospace */
+
+:root {
+  --font-sans: 'Noto Sans', Arial, Helvetica, sans-serif;
+  --font-serif: 'Noto Serif', 'Times', 'Times New Roman', serif;
+  --font-mono: 'Roboto Mono', Courier, 'Courier New', monospace;
+}
 
 @viewport {
   zoom: 1.0;
-  width: extend-to-zoom;
 }
 @-ms-viewport {
   width: extend-to-zoom;
@@ -58,9 +67,10 @@ body {
   color: #222;
   background-color: #fff;
   font-size: 14px;
-  font-family: 'Noto Sans', Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
   line-height: 1.6;
   scroll-behavior: smooth;
+  overflow-wrap: break-word;
 }
 .ears {
   display: none;
@@ -147,6 +157,21 @@ div {
 svg {
   display: block;
 }
+@media print {
+  svg {
+    max-height: 850px;
+    max-width: 660px;
+  }
+}
+svg[font-family~="serif" i], svg [font-family~="serif" i] {
+  font-family: var(--font-serif);
+}
+svg[font-family~="sans-serif" i], svg [font-family~="sans-serif" i] {
+  font-family: var(--font-sans);
+}
+svg[font-family~="monospace" i], svg [font-family~="monospace" i] {
+  font-family: var(--font-mono);
+}
 .alignCenter.art-text {
   background-color: #f9f9f9;
   border: 1px solid #eee;
@@ -161,11 +186,8 @@ svg {
   margin: 1em 0;
 }
 .alignCenter > *:first-child {
-  border: none;
-  /* this isn't optimal, but it's an existence proof.  PrinceXML doesn't
-     support flexbox yet.
-  */
   display: table;
+  border: none;
   margin: 0 auto;
 }
 
@@ -243,9 +265,9 @@ a.selfRef:hover {
 } */
 
 /* Figures */
-tt, code, pre, code {
+tt, code, pre {
   background-color: #f9f9f9;
-  font-family: 'Roboto Mono', monospace;
+  font-family: var(--font-mono);
 }
 pre {
   border: 1px solid #eee;
@@ -285,10 +307,16 @@ blockquote {
   border-radius: 3px;
   margin: 1em 0;
 }
+blockquote > *:last-child {
+  margin-bottom: 0;
+}
 cite {
   display: block;
   text-align: right;
   font-style: italic;
+}
+.xref {
+  overflow-wrap: normal;
 }
 
 /* tables */
@@ -378,7 +406,7 @@ hr {
 /* Fix PDF info block run off issue */
 @media print {
   #identifiers dd {
-    float: none;
+    max-width: 100%;
   }
 }
 #identifiers .authors .author {
@@ -434,6 +462,10 @@ nav.toc li {
   margin-bottom: 1.25em;
 }
 
+.refSubseries {
+  margin-bottom: 1.25em;
+}
+
 .references .ascii {
   margin-bottom: 0.25em;
 }
@@ -482,7 +514,7 @@ address.vcard .nameRole {
   margin-left: 0;
 }
 address.vcard .label {
-  font-family: "Noto Sans",Arial,Helvetica,sans-serif;
+  font-family: var(--font-sans);
   margin: 0.5em 0;
 }
 address.vcard .type {
@@ -622,7 +654,6 @@ hr.addr {
 /* pagination */
 @media print {
   body {
-
     width: 100%;
   }
   p {
@@ -644,6 +675,9 @@ hr.addr {
   }
   figure {
     overflow: scroll;
+  }
+  .breakable pre {
+    break-inside: auto;
   }
   h1, h2, h3, h4, h5, h6 {
     page-break-after: avoid;
@@ -712,7 +746,7 @@ hr.addr {
   size: A4;
   margin-bottom: 45mm;
   padding-top: 20px;
-  /* The follwing is commented out here, but set appropriately by in code, as
+  /* The following is commented out here, but set appropriately by in code, as
      the content depends on the document */
   /*
   @top-left {
@@ -812,12 +846,12 @@ section {
 }
 
 /* prevent monospace from becoming overly large */
-tt, code, pre, code {
+tt, code, pre {
   font-size: 95%;
 }
 
 /* Fix the height/width aspect for ascii art*/
-pre.sourcecode,
+.sourcecode pre,
 .art-text pre {
   line-height: 1.12;
 }
@@ -853,7 +887,7 @@ table th.text-right {
   text-align: right;
 }
 
-/* Make the alternative author contact informatio look less like just another
+/* Make the alternative author contact information look less like just another
    author, and group it closer with the primary author contact information */
 .alternative-contact {
   margin: 0.5em 0 0.25em 0;
@@ -1035,6 +1069,7 @@ aside > p {
 /* Sourcecode margin in print, when there's no pilcrow */
 @media print {
   .artwork,
+  .artwork > pre,
   .sourcecode {
     margin-bottom: 1em;
   }
@@ -1047,14 +1082,17 @@ table {
 ol.type-a { list-style-type: lower-alpha; }
 ol.type-A { list-style-type: upper-alpha; }
 ol.type-i { list-style-type: lower-roman; }
-ol.type-I { list-style-type: lower-roman; }
+ol.type-I { list-style-type: upper-roman; }
 /* Apply the print table and row borders in general, on request from the RPC,
-and increase the contrast between border and odd row background sligthtly */
+and increase the contrast between border and odd row background slightly */
 table {
   border: 1px solid #ddd;
 }
 td {
   border-top: 1px solid #ddd;
+}
+tr {
+  break-inside: avoid;
 }
 tr:nth-child(2n+1) > td {
   background-color: #f8f8f8;
@@ -1106,7 +1144,7 @@ span.break, dd.break {
     break-before: auto;
   }
 }
-/* Text in compact lists should not get extra bottim margin space,
+/* Text in compact lists should not get extra bottom margin space,
    since that would makes the list not compact */
 ul.compact p, .ulCompact p,
 ol.compact p, .olCompact p {
@@ -1124,14 +1162,14 @@ section .olCompact {
 tt, code {
   background-color: transparent;
 }
-p tt, p code, li tt, li code {
+p tt, p code, li tt, li code, dt tt, dt code {
   background-color: #f8f8f8;
 }
 /* Tweak the pre margin -- 0px doesn't come out well */
 pre {
    margin-top: 0.5px;
 }
-/* Tweak the comact list text */
+/* Tweak the compact list text */
 ul.compact, .ulCompact,
 ol.compact, .olCompact,
 dl.compact, .dlCompact {
@@ -1147,9 +1185,10 @@ dl > dd > dl {
 /* This should match the element list in writer.text.TextWriter.render_dl() */
 dd > div.artwork:first-child,
 dd > aside:first-child,
+dd > blockquote:first-child,
 dd > figure:first-child,
 dd > ol:first-child,
-dd > div:first-child > pre.sourcecode,
+dd > div.sourcecode:first-child,
 dd > table:first-child,
 dd > ul:first-child {
   clear: left;
@@ -1163,23 +1202,22 @@ li > p {
   margin-bottom: 0.5em
 }
 /* Don't let p margin spill out from inside list items */
-li > p:last-of-type {
+li > p:last-of-type:only-child {
   margin-bottom: 0;
 }
 </style>
 <link href="rfc-local.css" rel="stylesheet" type="text/css">
 </head>
-<body>
-<script src="metadata.min.js"></script>
+<body class="xml2rfc">
 <table class="ears">
 <thead><tr>
 <td class="left">Internet-Draft</td>
 <td class="center">dns-backend-zoneversion</td>
-<td class="right">October 2025</td>
+<td class="right">November 2025</td>
 </tr></thead>
 <tfoot><tr>
 <td class="left">Ubbink</td>
-<td class="center">Expires 16 April 2026</td>
+<td class="center">Expires 6 May 2026</td>
 <td class="right">[Page]</td>
 </tr></tfoot>
 </table>
@@ -1192,12 +1230,12 @@ li > p:last-of-type {
 <dd class="internet-draft">draft-ubbink-dnsop-backend-serial-zoneversion-00</dd>
 <dt class="label-published">Published:</dt>
 <dd class="published">
-<time datetime="2025-10-13" class="published">13 October 2025</time>
+<time datetime="2025-11-02" class="published">2 November 2025</time>
     </dd>
 <dt class="label-intended-status">Intended Status:</dt>
 <dd class="intended-status">Standards Track</dd>
 <dt class="label-expires">Expires:</dt>
-<dd class="expires"><time datetime="2026-04-16">16 April 2026</time></dd>
+<dd class="expires"><time datetime="2026-05-06">6 May 2026</time></dd>
 <dt class="label-authors">Author:</dt>
 <dd class="authors">
 <div class="author">
@@ -1207,15 +1245,10 @@ li > p:last-of-type {
 </dd>
 </dl>
 </div>
-<h1 id="title">DNS Backend Serial Zone Version Option</h1>
+<h1 id="title">DNS Backend Zone Version Option</h1>
 <section id="section-abstract">
       <h2 id="abstract"><a href="#abstract" class="selfRef">Abstract</a></h2>
-<p id="section-abstract-1">The DNS Backend Serial Zone Version Opion is a way to get information about
-the version of a DNS zone in the backend.
-For example when a DNSSEC signer for a zone generates a new SOA serial, because
-it has created new RRSIG records, the original data has not changed, but this
-is not visible to anyone looking at the zone via DNS. This document will make it
-possible to show the zone information which is the source of the presented data.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
+<p id="section-abstract-1">This document defines a method for exposing a version identifier for the zone data in the backend via the DNS.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
 </section>
 <div id="status-of-memo">
 <section id="section-boilerplate.1">
@@ -1236,7 +1269,7 @@ possible to show the zone information which is the source of the presented data.
         time. It is inappropriate to use Internet-Drafts as reference
         material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
 <p id="section-boilerplate.1-4">
-        This Internet-Draft will expire on 16 April 2026.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+        This Internet-Draft will expire on 6 May 2026.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="copyright">
@@ -1266,48 +1299,51 @@ possible to show the zone information which is the source of the presented data.
         </h2>
 <nav class="toc"><ul class="compact toc ulBare ulEmpty">
 <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.1">
-            <p id="section-toc.1-1.1.1" class="keepWithNext"><a href="#section-1" class="xref">1</a>.  <a href="#name-discussion-venues" class="xref">Discussion Venues</a></p>
+            <p id="section-toc.1-1.1.1" class="keepWithNext"><a href="#section-1" class="auto internal xref">1</a>.  <a href="#name-discussion-venues" class="internal xref">Discussion Venues</a></p>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.2">
-            <p id="section-toc.1-1.2.1" class="keepWithNext"><a href="#section-2" class="xref">2</a>.  <a href="#name-introduction" class="xref">Introduction</a></p>
+            <p id="section-toc.1-1.2.1" class="keepWithNext"><a href="#section-2" class="auto internal xref">2</a>.  <a href="#name-introduction" class="internal xref">Introduction</a></p>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3">
-            <p id="section-toc.1-1.3.1" class="keepWithNext"><a href="#section-3" class="xref">3</a>.  <a href="#name-terminology-and-definitions" class="xref">Terminology and Definitions</a></p>
+            <p id="section-toc.1-1.3.1" class="keepWithNext"><a href="#section-3" class="auto internal xref">3</a>.  <a href="#name-terminology-and-definitions" class="internal xref">Terminology and Definitions</a></p>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4">
-            <p id="section-toc.1-1.4.1"><a href="#section-4" class="xref">4</a>.  <a href="#name-relation-to-the-zoneversion" class="xref">Relation to the ZONEVERSION option</a></p>
+            <p id="section-toc.1-1.4.1"><a href="#section-4" class="auto internal xref">4</a>.  <a href="#name-relation-to-the-zoneversion" class="internal xref">Relation to the ZONEVERSION option</a></p>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5">
-            <p id="section-toc.1-1.5.1"><a href="#section-5" class="xref">5</a>.  <a href="#name-the-backend-serial-in-the-z" class="xref">The backend serial in the zone</a></p>
+            <p id="section-toc.1-1.5.1"><a href="#section-5" class="auto internal xref">5</a>.  <a href="#name-the-backend-version-in-the-" class="internal xref">The backend version in the zone</a></p>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6">
-            <p id="section-toc.1-1.6.1"><a href="#section-6" class="xref">6</a>.  <a href="#name-the-backend-serial-zonevers" class="xref">The backend serial ZONEVERSION type</a></p>
+            <p id="section-toc.1-1.6.1"><a href="#section-6" class="auto internal xref">6</a>.  <a href="#name-the-backend-version-zonever" class="internal xref">The backend version ZONEVERSION type</a></p>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.7">
-            <p id="section-toc.1-1.7.1"><a href="#section-7" class="xref">7</a>.  <a href="#name-security-considerations" class="xref">Security Considerations</a></p>
+            <p id="section-toc.1-1.7.1"><a href="#section-7" class="auto internal xref">7</a>.  <a href="#name-security-considerations" class="internal xref">Security Considerations</a></p>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8">
-            <p id="section-toc.1-1.8.1"><a href="#section-8" class="xref">8</a>.  <a href="#name-iana-considerations" class="xref">IANA Considerations</a></p>
+            <p id="section-toc.1-1.8.1"><a href="#section-8" class="auto internal xref">8</a>.  <a href="#name-iana-considerations" class="internal xref">IANA Considerations</a></p>
 <ul class="compact toc ulBare ulEmpty">
 <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8.2.1">
-                <p id="section-toc.1-1.8.2.1.1"><a href="#section-8.1" class="xref">8.1</a>.  <a href="#name-zoneversion-type-value" class="xref">ZONEVERSION TYPE value</a></p>
+                <p id="section-toc.1-1.8.2.1.1"><a href="#section-8.1" class="auto internal xref">8.1</a>.  <a href="#name-zoneversion-type-value" class="internal xref">ZONEVERSION TYPE value</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8.2.2">
-                <p id="section-toc.1-1.8.2.2.1"><a href="#section-8.2" class="xref">8.2</a>.  <a href="#name-_backend-version-underscore" class="xref">_backend-version Underscore Name</a></p>
+                <p id="section-toc.1-1.8.2.2.1"><a href="#section-8.2" class="auto internal xref">8.2</a>.  <a href="#name-_backend-version-underscore" class="internal xref">_backend-version Underscore Name</a></p>
 </li>
             </ul>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.9">
-            <p id="section-toc.1-1.9.1"><a href="#section-9" class="xref">9</a>.  <a href="#name-acknowledgements" class="xref">Acknowledgements</a></p>
+            <p id="section-toc.1-1.9.1"><a href="#section-9" class="auto internal xref">9</a>.  <a href="#name-acknowledgements" class="internal xref">Acknowledgements</a></p>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.10">
-            <p id="section-toc.1-1.10.1"><a href="#section-10" class="xref">10</a>. <a href="#name-normative-references" class="xref">Normative References</a></p>
+            <p id="section-toc.1-1.10.1"><a href="#section-10" class="auto internal xref">10</a>. <a href="#name-normative-references" class="internal xref">Normative References</a></p>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.11">
-            <p id="section-toc.1-1.11.1"><a href="#appendix-A" class="xref">Appendix A</a>.  <a href="#name-change-history-to-be-remove" class="xref">Change History (to be removed before publication)</a></p>
+            <p id="section-toc.1-1.11.1"><a href="#appendix-A" class="auto internal xref">Appendix A</a>.  <a href="#name-change-history-to-be-remove" class="internal xref">Change History (to be removed before publication)</a></p>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12">
-            <p id="section-toc.1-1.12.1"><a href="#appendix-B" class="xref"></a><a href="#name-authors-address" class="xref">Author's Address</a></p>
+            <p id="section-toc.1-1.12.1"><a href="#appendix-B" class="auto internal xref">Appendix B</a>.  <a href="#name-appendix-a-other-considerat" class="internal xref">Appendix A - Other Considerations (to be removed before publication)</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13">
+            <p id="section-toc.1-1.13.1"><a href="#appendix-C" class="auto internal xref"></a><a href="#name-authors-address" class="internal xref">Author's Address</a></p>
 </li>
         </ul>
 </nav>
@@ -1319,8 +1355,8 @@ possible to show the zone information which is the source of the presented data.
 <a href="#section-1" class="section-number selfRef">1. </a><a href="#name-discussion-venues" class="section-name selfRef">Discussion Venues</a>
       </h2>
 <p id="section-1-1">This note is to be removed before publishing as an RFC.<a href="#section-1-1" class="pilcrow">¶</a></p>
-<p id="section-1-2">Source for this draft and an issue tracker can be found at
-<a href="https://github.com/SIDN/ietf-zoneversion-extended.git">https://github.com/SIDN/ietf-zoneversion-extended.git</a> .<a href="#section-1-2" class="pilcrow">¶</a></p>
+<p id="section-1-2">Source for this draft and an issue tracker can be found at<a href="#section-1-2" class="pilcrow">¶</a></p>
+<p id="section-1-3"><a href="https://github.com/SIDN/ietf-zoneversion-extended.git">https://github.com/SIDN/ietf-zoneversion-extended.git</a><a href="#section-1-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="introduction">
@@ -1328,13 +1364,12 @@ possible to show the zone information which is the source of the presented data.
       <h2 id="name-introduction">
 <a href="#section-2" class="section-number selfRef">2. </a><a href="#name-introduction" class="section-name selfRef">Introduction</a>
       </h2>
-<p id="section-2-1">The DNS Backend Serial Zone Version Option is a way to get
-information about the version of a DNS zone in the backend.
-For example when a DNSSEC signer for a zone generates a new SOA serial, because
-it has created new RRSIG records, the original data has not changed, but this
-is not visible to anyone looking at the zone.
-This document makes it possible to retreive the backend version that is
-the source of data in the DNS response.<a href="#section-2-1" class="pilcrow">¶</a></p>
+<p id="section-2-1">Often, the serial number is the identifier that is used to determine the "version" of a DNS zone.<a href="#section-2-1" class="pilcrow">¶</a></p>
+<p id="section-2-2">However, things in the distribution path for a DNS zone may alter the serial number even when the actual zone data doesn't change.<a href="#section-2-2" class="pilcrow">¶</a></p>
+<p id="section-2-3">The notable example of this is when a DNSSEC signer performs signing activity to maintain signatures and increments the SOA serial.<a href="#section-2-3" class="pilcrow">¶</a></p>
+<p id="section-2-4">Whether the change of serial number is related to that signing activity, and/or alteration of the zone data, is not visible to anyone looking at the zone via DNS.<a href="#section-2-4" class="pilcrow">¶</a></p>
+<p id="section-2-5">Operators may want to be able to monitor and track the version of the zone data that is being served by the DNS for reasons including tracking that the correct version of the zone data is being seen by clients, and facilitating alerting in the event that the zone data falls behind.<a href="#section-2-5" class="pilcrow">¶</a></p>
+<p id="section-2-6">This document proposes a mechanism that facilitates exposing the backend zone data version via the DNS.<a href="#section-2-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="terminology">
@@ -1346,7 +1381,7 @@ the source of data in the DNS response.<a href="#section-2-1" class="pilcrow">¶
 "<span class="bcp14">SHALL</span>", "<span class="bcp14">SHALL NOT</span>", "<span class="bcp14">SHOULD</span>", "<span class="bcp14">SHOULD NOT</span>",
 "<span class="bcp14">RECOMMENDED</span>", "<span class="bcp14">NOT RECOMMENDED</span>", "<span class="bcp14">MAY</span>", and
 "<span class="bcp14">OPTIONAL</span>" in this document are to be interpreted as described in
-BCP 14 <span>[<a href="#RFC2119" class="xref">RFC2119</a>]</span><span>[<a href="#RFC8174" class="xref">RFC8174</a>]</span> when, and only when, they appear in all
+BCP 14 <span>[<a href="#RFC2119" class="cite xref">RFC2119</a>]</span><span>[<a href="#RFC8174" class="cite xref">RFC8174</a>]</span> when, and only when, they appear in all
 capitals, as shown here.<a href="#section-3-1" class="pilcrow">¶</a></p>
 </section>
 </div>
@@ -1355,45 +1390,37 @@ capitals, as shown here.<a href="#section-3-1" class="pilcrow">¶</a></p>
       <h2 id="name-relation-to-the-zoneversion">
 <a href="#section-4" class="section-number selfRef">4. </a><a href="#name-relation-to-the-zoneversion" class="section-name selfRef">Relation to the ZONEVERSION option</a>
       </h2>
-<p id="section-4-1">This document extends the original DNS Zone version Option [!@RFC9660] to
+<p id="section-4-1">This document extends the original DNS Zone Version Option [!@RFC9660] to
 include an extra ZONEVERSION type.<a href="#section-4-1" class="pilcrow">¶</a></p>
 </section>
 </div>
-<div id="the-backend-serial-in-the-zone">
+<div id="the-backend-version-in-the-zone">
 <section id="section-5">
-      <h2 id="name-the-backend-serial-in-the-z">
-<a href="#section-5" class="section-number selfRef">5. </a><a href="#name-the-backend-serial-in-the-z" class="section-name selfRef">The backend serial in the zone</a>
+      <h2 id="name-the-backend-version-in-the-">
+<a href="#section-5" class="section-number selfRef">5. </a><a href="#name-the-backend-version-in-the-" class="section-name selfRef">The backend version in the zone</a>
       </h2>
-<p id="section-5-1">To make the backend serial available in the ZONEVERSION, it must be available
-in the zone itself. Because creating an out of bound solution would be to much
-work.
-This document defines a label where the backend serial will be available to be used in the ZONEVERSION.<a href="#section-5-1" class="pilcrow">¶</a></p>
-<p id="section-5-2">The backend serial will be published in a _backend-version label under the zone apex.<a href="#section-5-2" class="pilcrow">¶</a></p>
-<p id="section-5-3">For example:<a href="#section-5-3" class="pilcrow">¶</a></p>
-<div class="alignLeft art-text artwork" id="section-5-4">
+<p id="section-5-1">Operators may have a variety of middleboxes involved in the distribution of DNS zones to servers that ultimately serve the DNS zone to client networks.<a href="#section-5-1" class="pilcrow">¶</a></p>
+<p id="section-5-2">Therefore, to make the backend version available in the ZONEVERSION, it is stored in the zone itself.<a href="#section-5-2" class="pilcrow">¶</a></p>
+<p id="section-5-3">This document defines a label where the backend version will be available to be used in the ZONEVERSION.<a href="#section-5-3" class="pilcrow">¶</a></p>
+<p id="section-5-4">The backend version will be published in a _backend-version label at the zone apex.<a href="#section-5-4" class="pilcrow">¶</a></p>
+<p id="section-5-5">For example:<a href="#section-5-5" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-5-6">
 <pre>_backend-version.example.nl IN TXT "2025101099"
-
-</pre><a href="#section-5-4" class="pilcrow">¶</a>
+</pre><a href="#section-5-6" class="pilcrow">¶</a>
 </div>
-<p id="section-5-5">The setting of the value of the _backend-version label is out of scope for
-this document. The RDATA is not limited to a 32-bit number, like the
-SOA-SERIAL. It can be any string.<a href="#section-5-5" class="pilcrow">¶</a></p>
-<p id="section-5-6">There <span class="bcp14">MUST</span> only be one _backend-version label.<a href="#section-5-6" class="pilcrow">¶</a></p>
+<p id="section-5-7">The setting of the value of the _backend-version label is out of scope for this document. The RDATA is not limited to a 32-bit number, like the SOA-SERIAL. It can be any string.<a href="#section-5-7" class="pilcrow">¶</a></p>
+<p id="section-5-8">Inclusion of a _backend-version label in any given DNS zone is <span class="bcp14">OPTIONAL</span> however if present there <span class="bcp14">MUST</span> be no more than ONE.<a href="#section-5-8" class="pilcrow">¶</a></p>
 </section>
 </div>
-<div id="backend-serial">
+<div id="backend-version">
 <section id="section-6">
-      <h2 id="name-the-backend-serial-zonevers">
-<a href="#section-6" class="section-number selfRef">6. </a><a href="#name-the-backend-serial-zonevers" class="section-name selfRef">The backend serial ZONEVERSION type</a>
+      <h2 id="name-the-backend-version-zonever">
+<a href="#section-6" class="section-number selfRef">6. </a><a href="#name-the-backend-version-zonever" class="section-name selfRef">The backend version ZONEVERSION type</a>
       </h2>
-<p id="section-6-1">This document defines a new ZONEVERSION option TYPE, which can be constructed
-from RDATA in the zone.<a href="#section-6-1" class="pilcrow">¶</a></p>
-<p id="section-6-2">The mnemonic for this type is "BACKEND-SERIAL".<a href="#section-6-2" class="pilcrow">¶</a></p>
-<p id="section-6-3">The VERSION value for the BACKEND-SERIAL type <span class="bcp14">MUST</span> come from the RDATA of
-the _backend-version label in the zone. Unless the software already knows the
-backend serial, then it <span class="bcp14">SHOULD</span> use that.
-If there are multiple _backend-version labels at the zone apex, these
-<span class="bcp14">MUST</span> all be ignored.<a href="#section-6-3" class="pilcrow">¶</a></p>
+<p id="section-6-1">This document defines a new ZONEVERSION option TYPE, which can be constructed from RDATA in the zone.<a href="#section-6-1" class="pilcrow">¶</a></p>
+<p id="section-6-2">The mnemonic for this type is "BACKEND-VERSION".<a href="#section-6-2" class="pilcrow">¶</a></p>
+<p id="section-6-3">The VERSION value for the BACKEND-VERSION type <span class="bcp14">MUST</span> come from the RDATA of the _backend-version label in the zone. Unless the software already knows the backend version, then it <span class="bcp14">SHOULD</span> use that.<a href="#section-6-3" class="pilcrow">¶</a></p>
+<p id="section-6-4">If there are multiple _backend-version labels at the zone apex, these <span class="bcp14">MUST</span> all be ignored.<a href="#section-6-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="security">
@@ -1401,8 +1428,7 @@ If there are multiple _backend-version labels at the zone apex, these
       <h2 id="name-security-considerations">
 <a href="#section-7" class="section-number selfRef">7. </a><a href="#name-security-considerations" class="section-name selfRef">Security Considerations</a>
       </h2>
-<p id="section-7-1">When using the backend serial zoneversion option it will reveal a small bit of
-information of your backend to the world. This should be a consius decission.<a href="#section-7-1" class="pilcrow">¶</a></p>
+<p id="section-7-1">Operators should be aware that this option could expose a small detail of the backend versioning of data, and decide whether this is acceptable within their risk appetite.<a href="#section-7-1" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="iana">
@@ -1416,7 +1442,7 @@ information of your backend to the world. This should be a consius decission.<a 
 <a href="#section-8.1" class="section-number selfRef">8.1. </a><a href="#name-zoneversion-type-value" class="section-name selfRef">ZONEVERSION TYPE value</a>
         </h3>
 <p id="section-8.1-1">This document defines a new item for the ZONEVERSION TYPE option, entitled
-BACKEND-SERIAL (see <a href="#backend-serial" class="xref">Section 6</a>), and assigns a value of &lt;TBD&gt; from the
+BACKEND-VERSION (see <a href="#backend-version" class="auto internal xref">Section 6</a>), and assigns a value of &lt;TBD&gt; from the
 ZONEVERSION TYPE Values space:<a href="#section-8.1-1" class="pilcrow">¶</a></p>
 <table class="center" id="table-1">
           <caption><a href="#table-1" class="selfRef">Table 1</a></caption>
@@ -1430,7 +1456,7 @@ ZONEVERSION TYPE Values space:<a href="#section-8.1-1" class="pilcrow">¶</a></p
           <tbody>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">&lt;TBD&gt;</td>
-              <td class="text-left" rowspan="1" colspan="1">BACKEND-SERIAL</td>
+              <td class="text-left" rowspan="1" colspan="1">BACKEND-VERSION</td>
               <td class="text-left" rowspan="1" colspan="1">[this document]</td>
             </tr>
           </tbody>
@@ -1442,7 +1468,7 @@ ZONEVERSION TYPE Values space:<a href="#section-8.1-1" class="pilcrow">¶</a></p
         <h3 id="name-_backend-version-underscore">
 <a href="#section-8.2" class="section-number selfRef">8.2. </a><a href="#name-_backend-version-underscore" class="section-name selfRef">_backend-version Underscore Name</a>
         </h3>
-<p id="section-8.2-1">Per <span>[<a href="#RFC8552" class="xref">RFC8552</a>]</span>, IANA is requested to add the following entries to the
+<p id="section-8.2-1">Per <span>[<a href="#RFC8552" class="cite xref">RFC8552</a>]</span>, IANA is requested to add the following entries to the
 "Underscored and Globally Scoped DNS Node Names" registry:<a href="#section-8.2-1" class="pilcrow">¶</a></p>
 <table class="center" id="table-2">
           <caption><a href="#table-2" class="selfRef">Table 2</a></caption>
@@ -1470,7 +1496,7 @@ ZONEVERSION TYPE Values space:<a href="#section-8.1-1" class="pilcrow">¶</a></p
       <h2 id="name-acknowledgements">
 <a href="#section-9" class="section-number selfRef">9. </a><a href="#name-acknowledgements" class="section-name selfRef">Acknowledgements</a>
       </h2>
-<p id="section-9-1">Many thanks to original authors of <span>[<a href="#RFC9660" class="xref">RFC9660</a>]</span>. And the following reviewers:
+<p id="section-9-1">Many thanks to original authors of <span>[<a href="#RFC9660" class="cite xref">RFC9660</a>]</span>. And the following reviewers:
 Peter van Dijk.<a href="#section-9-1" class="pilcrow">¶</a></p>
 </section>
 </div>
@@ -1520,8 +1546,18 @@ Add security considerations<a href="#appendix-A-2.1" class="pilcrow">¶</a></p>
 </blockquote>
 </section>
 </div>
-<div id="authors-addresses">
+<div id="appendix-a-other-considerations-to-be-removed-before-publication">
 <section id="appendix-B">
+      <h2 id="name-appendix-a-other-considerat">
+<a href="#appendix-B" class="section-number selfRef">Appendix B. </a><a href="#name-appendix-a-other-considerat" class="section-name selfRef">Appendix A - Other Considerations (to be removed before publication)</a>
+      </h2>
+<p id="appendix-B-1">This name is currently illegal in GTLDs per ICANN Registry Agreement:<a href="#appendix-B-1" class="pilcrow">¶</a></p>
+<p id="appendix-B-2"><a href="https://itp.cdn.icann.org/en/files/registry-agreements/base-registry-agreement-21-01-2024-en.html#exhibitA">https://itp.cdn.icann.org/en/files/registry-agreements/base-registry-agreement-21-01-2024-en.html#exhibitA</a><a href="#appendix-B-2" class="pilcrow">¶</a></p>
+<p id="appendix-B-3">The author is advised that there is a process that can be followed that would permit the operator of GTLD DNS zones to include this record.<a href="#appendix-B-3" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="authors-addresses">
+<section id="appendix-C">
       <h2 id="name-authors-address">
 <a href="#name-authors-address" class="section-name selfRef">Author's Address</a>
       </h2>
